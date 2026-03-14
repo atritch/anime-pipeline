@@ -1,0 +1,38 @@
+version: 2
+
+models:
+  - name: stg_anime__titles
+    description: >
+      Cleaned anime titles — 1:1 with source. Casts types, renames to
+      snake_case, nullifies empty strings. No joins or business logic.
+    columns:
+      - name: title_rank
+        description: Source ranking (unique per title)
+        tests:
+          - unique
+          - not_null
+      - name: title_name
+        description: English title
+        tests:
+          - not_null
+      - name: rating
+        description: User rating on 0-5 scale
+      - name: format_type
+        description: "Format: TV, Movie, OVA, ONA, Special, etc."
+      - name: studio_name
+        description: Production studio
+      - name: release_year
+        description: Year first aired
+
+  - name: stg_anime__tags
+    description: >
+      Normalized tags — one row per title-tag combination.
+      Exploded from the comma-separated tags_raw field.
+    columns:
+      - name: title_rank
+        tests:
+          - not_null
+      - name: tag
+        description: Lowercased genre/theme tag
+        tests:
+          - not_null

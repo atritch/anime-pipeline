@@ -1,0 +1,31 @@
+name: 'anime_analytics'
+version: '1.0.0'
+config-version: 2
+
+profile: 'anime_analytics'
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+analysis-paths: ["analyses"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+seeds:
+  anime_analytics:
+    +schema: raw
+
+models:
+  anime_analytics:
+    staging:
+      +materialized: view
+      +schema: staging
+    intermediate:
+      +materialized: table
+      +schema: intermediate
+    marts:
+      +materialized: table
+      +schema: marts

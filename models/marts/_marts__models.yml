@@ -1,0 +1,36 @@
+version: 2
+
+models:
+  - name: studio_rankings
+    description: >
+      Studio leaderboard combining quality and volume into a composite score.
+      Filtered to studios with 5+ titles to reduce noise.
+    columns:
+      - name: studio_name
+        tests:
+          - unique
+          - not_null
+      - name: quality_volume_score
+        description: >
+          Weighted composite: 60% avg rating + 40% log-scaled title count.
+          Rewards consistent quality at scale.
+
+  - name: genre_report
+    description: >
+      Genre health report with all-time and recent (2018+) metrics.
+      Includes quality trend signal and recency share.
+    columns:
+      - name: genre
+        tests:
+          - unique
+          - not_null
+
+  - name: seasonal_insights
+    description: >
+      Seasonal release analysis showing which premiere seasons
+      produce the highest volume and quality.
+    columns:
+      - name: release_season
+        tests:
+          - unique
+          - not_null

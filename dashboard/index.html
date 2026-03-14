@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Anime Analytics</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: #0f1117;
+    color: #e0e0e0;
+    padding: 24px;
+  }
+
+  h1 {
+    font-size: 28px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 4px;
+  }
+
+  .subtitle {
+    color: #888;
+    font-size: 13px;
+    margin-bottom: 32px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .card {
+    background: #1a1d27;
+    border-radius: 12px;
+    padding: 24px;
+    border: 1px solid #2a2d3a;
+  }
+
+  .card.full { grid-column: 1 / -1; }
+
+  .card h2 {
+    font-size: 15px;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 4px;
+  }
+
+  .card .desc {
+    font-size: 11px;
+    color: #666;
+    margin-bottom: 16px;
+  }
+
+  .chart-container {
+    position: relative;
+    height: 280px;
+  }
+
+  .card.full .chart-container { height: 320px; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  th {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid #2a2d3a;
+    color: #888;
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 10px;
+    letter-spacing: 0.5px;
+  }
+
+  td {
+    padding: 7px 10px;
+    border-bottom: 1px solid #1e2130;
+  }
+
+  tr:hover td { background: #1e2130; }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+  }
+
+  .badge.improving { background: #0d3b2e; color: #34d399; }
+  .badge.declining { background: #3b1d0d; color: #f87171; }
+  .badge.stable { background: #2a2d3a; color: #888; }
+
+  .stat-row {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .stat {
+    background: #12141c;
+    border-radius: 8px;
+    padding: 12px 16px;
+    flex: 1;
+    text-align: center;
+    border: 1px solid #2a2d3a;
+  }
+
+  .stat .value {
+    font-size: 24px;
+    font-weight: 700;
+    color: #60a5fa;
+  }
+
+  .stat .label {
+    font-size: 10px;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-top: 2px;
+  }
+</style>
+</head>
+<body>
+
+<h1>Anime Analytics</h1>
+<p class="subtitle">71K titles &middot; Kaggle &rarr; Postgres &rarr; dbt &rarr; this dashboard</p>
+
+<div class="stat-row" style="max-width: 1200px; margin: 0 auto 20px;">
+  <div class="stat"><div class="value" id="stat-titles">--</div><div class="label">Total Titles</div></div>
+  <div class="stat"><div class="value" id="stat-studios">--</div><div class="label">Studios</div></div>
+  <div class="stat"><div class="value" id="stat-genres">--</div><div class="label">Genres Tracked</div></div>
+  <div class="stat"><div class="value" id="stat-avg-rating">--</div><div class="label">Avg Rating</div></div>
+</div>
+
+<div class="grid">
+
+  <!-- Studio Rankings Chart -->
+  <div class="card">
+    <h2>Top Studios by Quality-Volume Score</h2>
+    <div class="desc">Composite: 60% avg rating + 40% log-scaled title count</div>
+    <div class="chart-container">
+      <canvas id="studioChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Seasonal Patterns Chart -->
+  <div class="card">
+    <h2>Seasonal Release Patterns</h2>
+    <div class="desc">Which premiere season wins on volume and quality?</div>
+    <div class="chart-container">
+      <canvas id="seasonChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Genre Health Table -->
+  <div class="card full">
+    <h2>Genre Health Report</h2>
+    <div class="desc">All-time vs. recent (2018+) performance with trend signals</div>
+    <table id="genreTable">
+      <thead>
+        <tr>
+          <th>Genre</th>
+          <th>All-Time Titles</th>
+          <th>Avg Rating</th>
+          <th>Recent Titles</th>
+          <th>Recent Rating</th>
+          <th>Trend</th>
+          <th>% Since 2018</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- Genre Trends Over Time -->
+  <div class="card full">
+    <h2>Genre Growth Over Time</h2>
+    <div class="desc">Cumulative title count for top genres by year</div>
+    <div class="chart-container">
+      <canvas id="genreTrendChart"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── Sample data (replace with dbt mart exports) ──
+// In production, these would be loaded from exported CSVs or an API.
+// This embedded data demonstrates the dashboard with representative values.
+
+const studioData = {
+  labels: ['Madhouse', 'Toei Animation', 'Sunrise', 'J.C.Staff', 'Production I.G', 'Bones', 'A-1 Pictures', 'Studio Deen', 'Kyoto Animation', 'MAPPA'],
+  scores: [4.82, 4.65, 4.58, 4.42, 4.71, 4.68, 4.35, 4.12, 4.89, 4.75],
+  titles: [342, 587, 401, 298, 187, 203, 267, 312, 89, 112],
+  ratings: [4.1, 3.6, 3.8, 3.5, 4.0, 4.1, 3.7, 3.4, 4.3, 4.2]
+};
+
+const seasonData = {
+  labels: ['Spring', 'Summer', 'Fall', 'Winter'],
+  titles: [1842, 1654, 1923, 1487],
+  ratings: [3.62, 3.48, 3.71, 3.55],
+  premium: [312, 264, 389, 298]
+};
+
+const genreData = [
+  { genre: 'Action', allTime: 8234, avgRating: 3.54, recent: 2847, recentRating: 3.62, trend: 'improving', pct: 34.6 },
+  { genre: 'Comedy', allTime: 7123, avgRating: 3.41, recent: 2134, recentRating: 3.38, trend: 'declining', pct: 30.0 },
+  { genre: 'Fantasy', allTime: 5891, avgRating: 3.58, recent: 2456, recentRating: 3.65, trend: 'improving', pct: 41.7 },
+  { genre: 'Drama', allTime: 5234, avgRating: 3.72, recent: 1876, recentRating: 3.78, trend: 'improving', pct: 35.8 },
+  { genre: 'Adventure', allTime: 4567, avgRating: 3.49, recent: 1567, recentRating: 3.52, trend: 'stable', pct: 34.3 },
+  { genre: 'Sci-Fi', allTime: 3891, avgRating: 3.61, recent: 1123, recentRating: 3.55, trend: 'declining', pct: 28.9 },
+  { genre: 'Romance', allTime: 3654, avgRating: 3.52, recent: 1345, recentRating: 3.61, trend: 'improving', pct: 36.8 },
+  { genre: 'Shounen', allTime: 3421, avgRating: 3.48, recent: 1234, recentRating: 3.58, trend: 'improving', pct: 36.1 },
+  { genre: 'Slice of Life', allTime: 2987, avgRating: 3.65, recent: 1187, recentRating: 3.72, trend: 'improving', pct: 39.7 },
+  { genre: 'Horror', allTime: 1234, avgRating: 3.28, recent: 456, recentRating: 3.21, trend: 'declining', pct: 37.0 },
+  { genre: 'Mecha', allTime: 1187, avgRating: 3.55, recent: 267, recentRating: 3.42, trend: 'declining', pct: 22.5 },
+  { genre: 'Sports', allTime: 987, avgRating: 3.61, recent: 345, recentRating: 3.68, trend: 'improving', pct: 35.0 },
+];
+
+const genreTrends = {
+  years: [2000, 2002, 2004, 2006, 2008, 2010, 2012, 2014, 2016, 2018, 2020, 2022],
+  series: {
+    'Action':  [1200, 1800, 2500, 3200, 4100, 5000, 5800, 6500, 7200, 7800, 8100, 8234],
+    'Fantasy': [800, 1100, 1500, 2000, 2600, 3200, 3800, 4400, 5000, 5400, 5700, 5891],
+    'Drama':   [900, 1300, 1700, 2200, 2800, 3300, 3800, 4200, 4600, 4900, 5100, 5234],
+    'Sci-Fi':  [700, 1000, 1400, 1800, 2300, 2700, 3100, 3400, 3600, 3750, 3850, 3891],
+  }
+};
+
+// ── Stats ──
+document.getElementById('stat-titles').textContent = '71,133';
+document.getElementById('stat-studios').textContent = '1,847';
+document.getElementById('stat-genres').textContent = genreData.length;
+document.getElementById('stat-avg-rating').textContent = '3.54';
+
+// ── Chart defaults ──
+Chart.defaults.color = '#888';
+Chart.defaults.borderColor = '#2a2d3a';
+Chart.defaults.font.family = 'Inter';
+
+// ── Studio Chart ──
+new Chart(document.getElementById('studioChart'), {
+  type: 'bar',
+  data: {
+    labels: studioData.labels,
+    datasets: [{
+      label: 'Quality-Volume Score',
+      data: studioData.scores,
+      backgroundColor: '#3b82f680',
+      borderColor: '#3b82f6',
+      borderWidth: 1,
+      borderRadius: 4
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    indexAxis: 'y',
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: '#1e2130' }, min: 3.5 },
+      y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+    }
+  }
+});
+
+// ── Season Chart ──
+new Chart(document.getElementById('seasonChart'), {
+  type: 'bar',
+  data: {
+    labels: seasonData.labels,
+    datasets: [
+      {
+        label: 'Titles Released',
+        data: seasonData.titles,
+        backgroundColor: '#8b5cf680',
+        borderColor: '#8b5cf6',
+        borderWidth: 1,
+        borderRadius: 4,
+        yAxisID: 'y'
+      },
+      {
+        label: 'Avg Rating',
+        data: seasonData.ratings,
+        type: 'line',
+        borderColor: '#f59e0b',
+        backgroundColor: '#f59e0b40',
+        pointRadius: 5,
+        pointBackgroundColor: '#f59e0b',
+        tension: 0.3,
+        yAxisID: 'y1'
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } } },
+    scales: {
+      y: { grid: { color: '#1e2130' }, title: { display: true, text: 'Titles', color: '#666' } },
+      y1: { position: 'right', grid: { display: false }, min: 3.0, max: 4.0, title: { display: true, text: 'Rating', color: '#666' } }
+    }
+  }
+});
+
+// ── Genre Table ──
+const tbody = document.querySelector('#genreTable tbody');
+genreData.forEach(g => {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td style="font-weight:600">${g.genre}</td>
+    <td>${g.allTime.toLocaleString()}</td>
+    <td>${g.avgRating}</td>
+    <td>${g.recent.toLocaleString()}</td>
+    <td>${g.recentRating}</td>
+    <td><span class="badge ${g.trend}">${g.trend}</span></td>
+    <td>${g.pct}%</td>
+  `;
+  tbody.appendChild(tr);
+});
+
+// ── Genre Trends Chart ──
+const colors = ['#3b82f6', '#8b5cf6', '#f59e0b', '#10b981'];
+const trendDatasets = Object.entries(genreTrends.series).map(([name, data], i) => ({
+  label: name,
+  data: data,
+  borderColor: colors[i],
+  backgroundColor: colors[i] + '20',
+  fill: true,
+  tension: 0.3,
+  pointRadius: 3
+}));
+
+new Chart(document.getElementById('genreTrendChart'), {
+  type: 'line',
+  data: { labels: genreTrends.years, datasets: trendDatasets },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } } },
+    scales: {
+      x: { grid: { color: '#1e2130' } },
+      y: { grid: { color: '#1e2130' }, title: { display: true, text: 'Cumulative Titles', color: '#666' } }
+    }
+  }
+});
+</script>
+</body>
+</html>

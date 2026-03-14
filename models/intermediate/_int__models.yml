@@ -1,0 +1,32 @@
+version: 2
+
+models:
+  - name: int_anime__studio_performance
+    description: >
+      Studio-level aggregates: title counts by format, average/max ratings,
+      years active, and total episodes produced.
+    columns:
+      - name: studio_name
+        tests:
+          - unique
+          - not_null
+
+  - name: int_anime__genre_trends
+    description: >
+      Genre x year matrix showing title volume, average rating,
+      percent highly rated, and cumulative genre growth.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - genre
+            - release_year
+
+  - name: int_anime__seasonal_patterns
+    description: >
+      Season x year release patterns — volume, quality, and format
+      breakdown by premiere season.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - release_season
+            - release_year

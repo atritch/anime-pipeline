@@ -1,0 +1,46 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Raw anime dataset from Kaggle (CC0 Public Domain)
+    schema: raw
+    tables:
+      - name: raw_anime
+        description: >
+          71K anime titles with metadata including ratings, studios,
+          release info, tags, voice actors, and staff.
+        columns:
+          - name: Rank
+            description: Overall ranking on the source platform
+          - name: Name
+            description: English title
+          - name: Japanese_name
+            description: Original Japanese title
+          - name: Type
+            description: Format (TV, Movie, OVA, ONA, Special, etc.)
+          - name: Episodes
+            description: Number of episodes
+          - name: Studio
+            description: Production studio name
+          - name: Release_season
+            description: Season premiered (Spring, Summer, Fall, Winter)
+          - name: Tags
+            description: Comma-separated genre and theme tags
+          - name: Rating
+            description: User rating (0-5 scale)
+          - name: Release_year
+            description: Year of first release
+          - name: End_year
+            description: Year the series ended (null if ongoing)
+          - name: Description
+            description: Synopsis text
+          - name: Content_Warning
+            description: Content warning flags
+          - name: Related_Mange
+            description: Related manga titles
+          - name: Related_anime
+            description: Related anime titles
+          - name: Voice_actors
+            description: Voice actor credits (character : actor pairs)
+          - name: staff
+            description: Staff credits (role, name pairs)
